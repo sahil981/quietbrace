@@ -1,0 +1,77 @@
+:root {
+  --font-sans: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --bg-canvas: #f8f5f2;
+  --bg-surface: #fffffe;
+  --bg-subtle: #f8f5f2;
+  --bg-muted: #efeae4;
+
+  --text-primary: #232323;
+  --text-secondary: #222525;
+  --text-muted: #5f6363;
+
+  --border-hairline: #e4ded6;
+  --border-strong: #cfc7bc;
+
+  --btn-bg: #078080;
+  --btn-text: #fffffe;
+  --highlight: #078080;
+  --highlight-soft: rgba(7, 128, 128, 0.11);
+  --secondary: #f45d48;
+  --secondary-soft: rgba(244, 93, 72, 0.12);
+
+  --added-bg: rgba(7, 128, 128, 0.1);
+  --added-text: #066a6a;
+
+  --removed-bg: rgba(244, 93, 72, 0.11);
+  --removed-text: #c43b28;
+
+  --changed-bg: rgba(217, 119, 6, 0.11);
+  --changed-text: #a14a07;
+
+  --tok-key: #232323;
+  --tok-string: #066a6a;
+  --tok-number: #c43b28;
+  --tok-boolean: #a14a07;
+  --tok-null: #5f6363;
+  --tok-punct: #6e7272;
+
+  --bracket-0: #b45309;
+  --bracket-1: #9333ea;
+  --bracket-2: #0284c7;
+  --bracket-3: #059669;
+  --indent-guide: rgba(35, 35, 35, 0.12);
+
+  --js-keyword: #9333ea;
+  --js-function: #1d4ed8;
+  --js-class: #b45309;
+  --js-builtin: #0f766e;
+  --js-comment: #6b7280;
+
+  --code-line-height: 25px;
+  --code-font-size: 0.8rem;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  color: var(--text-primary);
+  background-color: var(--bg-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+}
