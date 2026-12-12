@@ -37,19 +37,25 @@ Most online JSON and developer utilities are buried under cookie popups, noisy s
 Compare API responses, configs, and payloads without losing structural context.
 - **Smart ID matching:** Automatically detects unique identifiers (`id`, `uid`, `uuid`, `code`, `email`, etc.) and aligns reordered arrays by key.
 - **Synchronized scrolling:** Left and right JSON views scroll together with inline diff highlights (`added`, `removed`, `changed`).
-- **Match telemetry:** Collapsible input panes with instant match percentage and change counts.
+- **Match telemetry:** Collapsible input panes with instant match percentage, change counts, and jump-to-diff navigation (`Prev` / `Next`).
+
+![JSON Compare with smart ID alignment and diff highlights](docs/screenshots/json-compare.png)
 
 ### 2. JSON Formatter
 Read large nested payloads comfortably like a real code editor.
 - **Editor-grade readability:** Color-coded nested brackets, indent guides, and collapsible object/array blocks.
 - **JSON repair:** Fixes common broken-JSON issues (trailing commas, single quotes, comments, and unquoted keys).
 - **TypeScript export:** Generate clean TypeScript `interface` / `type` definitions from any valid JSON in one click.
-- **Line density control:** Switch between `Normal`, `Compact`, and `Tight` line spacing to fit more data on screen.
+- **Line density control:** Switch between `Normal`, `Compact`, and `Tight` line spacing to fit more data on screen, plus draggable split panes.
+
+![JSON Formatter with colored brackets and collapsible blocks](docs/screenshots/json-formatter.png)
 
 ### 3. JSONL Viewer
 Inspect newline-delimited JSON logs (`*.jsonl` / `*.ndjson`) line by line.
 - **Fault-tolerant parsing:** Valid lines remain inspectable even when individual rows contain syntax errors.
-- **Table & tree views:** Browse columns across records in a clean table or inspect each line as a collapsible JSON tree.
+- **Stream, Table & Array views:** Browse structured columns across records, inspect each line as a collapsible tree, or export as a JSON array.
+
+![JSONL Viewer streaming line-by-line inspection](docs/screenshots/jsonl-viewer.png)
 
 ### 4. JS Compiler
 Test snippets, transformations, and algorithms safely in an isolated Web Worker.
@@ -57,10 +63,14 @@ Test snippets, transformations, and algorithms safely in an isolated Web Worker.
 - **Autocomplete & smart editing:** Context-aware suggestions (`Ctrl+Space`), dot-member completions (`console.`, `Math.`, `Array`, etc.), document symbols, snippets (`clg`, `fn`, `afn`, `fori`, `tryc`), auto-closing pairs, and smart indentation.
 - **Timeout protection:** Runs inside a sandboxed Web Worker (`Ctrl+Enter` to run) with `console` output filtering and execution timing.
 
+![JS Compiler with syntax highlighting, autocomplete, and Web Worker console](docs/screenshots/js-compiler.png)
+
 ### 5. Theme & Density Customizer
 Tailor your workspace while keeping readability intact.
 - **50 curated Light & Dark palettes** with automatic WCAG contrast adjustment so text and syntax tokens stay sharp on every surface.
 - **Shuffle & reset controls** persisted locally in `localStorage`.
+
+![Dark mode and 50-palette Theme Customizer](docs/screenshots/theme-customizer.png)
 
 ---
 
