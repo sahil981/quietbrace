@@ -1,12 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   AnimatedJsonMascot,
   CollapsibleJsonLines,
+  HistoryDrawer,
   JsonPane,
   ResizableSplit,
   buildCollapsibleJsonLines,
+  buildPreviewSnippet,
+  clearHistory,
   collectCollapsiblePaths,
+  loadHistory,
   parseJsonInput,
+  pushHistoryItem,
+  removeHistoryItem,
   renderSyntaxLine,
   useProcessedPulse,
 } from '../../../shared'
@@ -16,6 +22,8 @@ import {
   jsonToTypeScript,
   tryRepairJson,
 } from '../utils/jsonFormatter'
+
+const FORMATTER_HISTORY_KEY = 'devkit.history.formatter.v1'
 
 const SAMPLE_RAW =
   '{"service":"checkout-api","version":2,"enabled":true,"endpoints":[{"method":"POST","path":"/v2/orders","rateLimit":120,"auth":{"required":true,"scopes":["orders:write"]}},{"method":"GET","path":"/v2/orders/:id","rateLimit":600,"auth":{"required":true,"scopes":["orders:read"]}}],"owner":{"team":"payments","onCall":"primary","channels":{"slack":"#pay-ops","pagerduty":"pd-checkout"}}}'
@@ -44,6 +52,7 @@ function JsonFormatterTool({ themeSlot }) {
   const [collapsedPaths, setCollapsedPaths] = useState(() => new Set())
   const [copiedOutput, setCopiedOutput] = useState(false)
   const [repairFailed, setRepairFailed] = useState(false)
+  const [history, setHistory] = useState(() => loadHistory(FORMATTER_HISTORY_KEY))
 
   const parsed = useMemo(() => parseJsonInput(inputText), [inputText])
   const isValid = parsed.status === 'valid'
@@ -85,6 +94,36 @@ function JsonFormatterTool({ themeSlot }) {
     if (!isValid) return null
     return computeJsonMetrics(parsed.value, inputText, formattedJson)
   }, [isValid, parsed.value, inputText, formattedJson])
+
+  // Record valid JSON payloads to localStorage history (max 10, deduplicated).
+  useEffect(() => {
+    if (!isValid || !metrics) return undefined
+    const timer = setTimeout(() => {
+      const meta = `${metrics.keyCount} ${metrics.keyCount === 1 ? 'key' : 'keys'} · ${formatBytes(metrics.inputBytes)}`
+      setHistory(
+        pushHistoryItem(FORMATTER_HISTORY_KEY, {
+          raw: inputText,
+          preview: buildPreviewSnippet(formattedJson || inputText),
+          meta,
+        }),
+      )
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [isValid, inputText, formattedJson, metrics])
+
+  const handleLoadHistoryItem = (item) => {
+    setInputText(item.raw)
+    setCollapsedPaths(new Set())
+    setRepairFailed(false)
+  }
+
+  const handleRemoveHistoryItem = (id) => {
+    setHistory(removeHistoryItem(FORMATTER_HISTORY_KEY, id))
+  }
+
+  const handleClearHistory = () => {
+    setHistory(clearHistory(FORMATTER_HISTORY_KEY))
+  }
 
   const handleLoadSample = () => {
     setInputText(SAMPLE_RAW)
@@ -295,10 +334,12 @@ function JsonFormatterTool({ themeSlot }) {
       <div className="formatter-output-viewport">
         {parsed.status === 'empty' ? (
           <div className="formatter-empty">
+            <AnimatedJsonMascot mode="logo" size="lg" />
             <p>Paste JSON on the left to format and inspect.</p>
           </div>
         ) : parsed.status === 'invalid' ? (
           <div className="formatter-empty">
+            <AnimatedJsonMascot mode="scanning" size="lg" />
             <p className="formatter-error-title">Cannot format invalid JSON</p>
             <p className="formatter-error-hint">
               {repairFailed
@@ -391,15 +432,29 @@ function JsonFormatterTool({ themeSlot }) {
         </div>
       </header>
 
-      <ResizableSplit
-        left={leftPane}
-        right={rightPane}
-        defaultRatio={36}
-        minRatio={18}
-        maxRatio={76}
-        storageKey="devkit.split.formatter"
-        ariaLabel="JSON formatter workspace"
-      />
+      <div className="workspace-with-history">
+        <div className="workspace-main-split">
+          <ResizableSplit
+            left={leftPane}
+            right={rightPane}
+            defaultRatio={36}
+            minRatio={18}
+            maxRatio={76}
+            storageKey="devkit.split.formatter"
+            ariaLabel="JSON formatter workspace"
+          />
+        </div>
+
+        <HistoryDrawer
+          items={history}
+          currentRaw={inputText}
+          onSelect={handleLoadHistoryItem}
+          onRemove={handleRemoveHistoryItem}
+          onClearAll={handleClearHistory}
+          collapseKey="devkit.history.formatter.collapsed"
+          emptyHint="Valid JSON payloads you format are saved here (up to 10)."
+        />
+      </div>
 
       {parsed.status !== 'empty' && (
         <section className="collapsed-summary compact-metrics" aria-label="JSON metrics">

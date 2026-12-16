@@ -627,6 +627,7 @@ function JsCompilerTool({ themeSlot }) {
       <div className="formatter-output-viewport js-console-viewport">
         {!result ? (
           <div className="formatter-empty">
+            <AnimatedJsonMascot mode="logo" size="lg" />
             <p>
               Write JavaScript on the left and click <strong>Run</strong> (or
               press <code>Ctrl+Enter</code>).

@@ -1,11 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   AnimatedJsonMascot,
   CollapsibleJsonLines,
+  HistoryDrawer,
   JsonPane,
   ResizableSplit,
   buildCollapsibleJsonLines,
+  buildPreviewSnippet,
+  clearHistory,
   collectCollapsiblePaths,
+  loadHistory,
+  pushHistoryItem,
+  removeHistoryItem,
   useProcessedPulse,
 } from '../../../shared'
 import {
@@ -14,6 +20,8 @@ import {
   parseJsonlInput,
   summarizeJsonlRecord,
 } from '../utils/jsonlParser'
+
+const JSONL_HISTORY_KEY = 'devkit.history.jsonl.v1'
 
 const SAMPLE_JSONL = [
   '{"id":101,"timestamp":"2026-12-11T09:12:04Z","level":"info","service":"auth-api","latencyMs":24,"user":{"id":"u_19","plan":"pro"},"tags":["login","passkey"]}',
@@ -145,6 +153,7 @@ function JsonlViewerTool({ themeSlot }) {
   const [collapsedRecords, setCollapsedRecords] = useState(() => new Set())
   const [arrayCollapsedPaths, setArrayCollapsedPaths] = useState(() => new Set())
   const [copiedAll, setCopiedAll] = useState(false)
+  const [history, setHistory] = useState(() => loadHistory(JSONL_HISTORY_KEY))
 
   const parsed = useMemo(() => parseJsonlInput(inputText), [inputText])
   const hasRecords = parsed.totalCount > 0
@@ -195,6 +204,38 @@ function JsonlViewerTool({ themeSlot }) {
     () => new TextEncoder().encode(inputText).length,
     [inputText],
   )
+
+  // Save valid JSONL streams to localStorage history (max 10, deduplicated).
+  useEffect(() => {
+    if (parsed.validCount === 0) return undefined
+    const timer = setTimeout(() => {
+      const meta = `${parsed.validCount} ${parsed.validCount === 1 ? 'record' : 'records'} · ${formatBytes(byteSize)}`
+      setHistory(
+        pushHistoryItem(JSONL_HISTORY_KEY, {
+          raw: inputText,
+          preview: buildPreviewSnippet(inputText),
+          meta,
+        }),
+      )
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [parsed.validCount, inputText, byteSize])
+
+  const handleLoadHistoryItem = (item) => {
+    setInputText(item.raw)
+    setCollapsedRecords(new Set())
+    setArrayCollapsedPaths(new Set())
+    setStatusFilter('all')
+    setSearchQuery('')
+  }
+
+  const handleRemoveHistoryItem = (id) => {
+    setHistory(removeHistoryItem(JSONL_HISTORY_KEY, id))
+  }
+
+  const handleClearHistory = () => {
+    setHistory(clearHistory(JSONL_HISTORY_KEY))
+  }
 
   const handleLoadSample = () => {
     setInputText(SAMPLE_JSONL)
@@ -485,6 +526,7 @@ function JsonlViewerTool({ themeSlot }) {
       <div className="formatter-output-viewport">
         {!hasRecords ? (
           <div className="formatter-empty">
+            <AnimatedJsonMascot mode="logo" size="lg" />
             <p>
               Paste or drop a <code>.jsonl</code> / <code>.ndjson</code> stream
               on the left to inspect every record.
@@ -594,15 +636,29 @@ function JsonlViewerTool({ themeSlot }) {
         </div>
       </header>
 
-      <ResizableSplit
-        left={leftPane}
-        right={rightPane}
-        defaultRatio={36}
-        minRatio={18}
-        maxRatio={76}
-        storageKey="devkit.split.jsonl"
-        ariaLabel="JSONL viewer workspace"
-      />
+      <div className="workspace-with-history">
+        <div className="workspace-main-split">
+          <ResizableSplit
+            left={leftPane}
+            right={rightPane}
+            defaultRatio={36}
+            minRatio={18}
+            maxRatio={76}
+            storageKey="devkit.split.jsonl"
+            ariaLabel="JSONL viewer workspace"
+          />
+        </div>
+
+        <HistoryDrawer
+          items={history}
+          currentRaw={inputText}
+          onSelect={handleLoadHistoryItem}
+          onRemove={handleRemoveHistoryItem}
+          onClearAll={handleClearHistory}
+          collapseKey="devkit.history.jsonl.collapsed"
+          emptyHint="Valid JSONL streams you format are saved here (up to 10)."
+        />
+      </div>
 
       {hasRecords && (
         <section className="collapsed-summary compact-metrics" aria-label="JSONL stream metrics">

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { JsonPane, parseJsonInput } from '../../../shared'
+import { AnimatedJsonMascot, JsonPane, parseJsonInput } from '../../../shared'
 import { buildAlignedJsonDiff, detectIdentifierKeys } from '../utils/jsonDiff'
 import DiffExplorer from './DiffExplorer'
 import MatchSummaryBanner from './MatchSummaryBanner'
@@ -303,11 +303,14 @@ function JsonCompareTool({ themeSlot }) {
         />
       ) : (
         !inputsCollapsed && (
-          <p className="quiet-prompt" aria-live="polite">
-            {bothValid
-              ? 'Both inputs are valid JSON. Click Compare JSON to inspect differences.'
-              : 'Paste valid JSON into both panels to compare.'}
-          </p>
+          <div className="formatter-empty compare-empty-state">
+            <AnimatedJsonMascot mode="logo" size="lg" />
+            <p className="quiet-prompt" aria-live="polite">
+              {bothValid
+                ? 'Both inputs are valid JSON. Click Compare JSON to inspect differences.'
+                : 'Paste valid JSON into both panels to compare.'}
+            </p>
+          </div>
         )
       )}
     </div>

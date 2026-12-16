@@ -5,15 +5,19 @@
  * - 'happy': 100% match / valid check badge
  * - 'scanning': inspecting diffs / errors with orbiting loupe
  */
-function AnimatedJsonMascot({ mode = 'scanning', compact = false }) {
+function AnimatedJsonMascot({
+  mode = 'scanning',
+  compact = false,
+  size = 'md',
+}) {
   const isHappy = mode === 'happy'
   const isLogo = mode === 'logo'
-  const width = compact ? 40 : 88
-  const height = compact ? 34 : 72
+  const width = compact ? 40 : size === 'lg' ? 176 : 88
+  const height = compact ? 34 : size === 'lg' ? 144 : 72
 
   return (
     <div
-      className={`mascot-stage ${compact ? 'is-compact' : ''}`}
+      className={`mascot-stage ${compact ? 'is-compact' : ''} ${size === 'lg' ? 'is-large' : ''}`}
       aria-hidden="true"
     >
       <svg
