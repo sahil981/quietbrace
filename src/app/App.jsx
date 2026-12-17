@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useState } from 'react'
+import { HomePage } from '../features/home'
 import {
   ThemeCustomizer,
   applyThemeToRoot,
@@ -7,7 +8,12 @@ import {
 } from '../features/theme'
 import { AnimatedJsonMascot } from '../shared'
 import '../shared/styles/App.css'
-import { TOOL_REGISTRY, getToolById, getToolFromPath } from './ToolRegistry'
+import {
+  HOME_META,
+  TOOL_REGISTRY,
+  getToolById,
+  getToolFromPath,
+} from './ToolRegistry'
 
 const SIDEBAR_STORAGE_KEY = 'devkit.sidebar.collapsed.v1'
 
@@ -28,15 +34,15 @@ function updateHeadMeta(tagSelector, attrName, value) {
 }
 
 /**
- * Top-level application frame hosting SEO-friendly path routing, crawlable sidebar
- * links, dynamic per-tool document metadata, and persistent theme synchronization.
+ * Top-level application shell hosting the animated brand Home page at `/`,
+ * SEO-friendly path routing for every tool, collapsible sidebar, and theme state.
  */
 function App() {
-  const [activeTool, setActiveTool] = useState(() =>
-    typeof window !== 'undefined'
-      ? getToolFromPath(window.location.pathname).id
-      : TOOL_REGISTRY[0].id,
-  )
+  const [activeRouteId, setActiveRouteId] = useState(() => {
+    if (typeof window === 'undefined') return HOME_META.id
+    const matched = getToolFromPath(window.location.pathname)
+    return matched ? matched.id : HOME_META.id
+  })
   const [themeState, setThemeState] = useState(() => loadThemeState())
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
     readSidebarCollapsed(),
@@ -58,53 +64,71 @@ function App() {
     }
   }, [sidebarCollapsed])
 
-  // Keep browser address bar & SEO document metadata synchronized with active tool.
+  // Keep browser address bar & SEO document metadata synchronized with Home or active tool.
   useEffect(() => {
-    const entry = getToolById(activeTool)
+    const entry = getToolById(activeRouteId) || HOME_META
     document.title = entry.seoTitle
 
     const origin = window.location.origin
     const canonicalUrl = `${origin}${entry.path}`
     updateHeadMeta('meta[name="description"]', 'content', entry.seoDescription)
     updateHeadMeta('meta[property="og:title"]', 'content', entry.seoTitle)
-    updateHeadMeta('meta[property="og:description"]', 'content', entry.seoDescription)
+    updateHeadMeta(
+      'meta[property="og:description"]',
+      'content',
+      entry.seoDescription,
+    )
     updateHeadMeta('meta[property="og:url"]', 'content', canonicalUrl)
     updateHeadMeta('link[rel="canonical"]', 'href', canonicalUrl)
 
     if (window.location.pathname !== entry.path) {
-      window.history.replaceState({ toolId: entry.id }, '', entry.path)
+      window.history.replaceState({ routeId: entry.id }, '', entry.path)
     }
-  }, [activeTool])
+  }, [activeRouteId])
 
-  // Sync active tool on browser Back/Forward navigation.
+  // Sync active view on browser Back/Forward navigation.
   useEffect(() => {
     const handlePopState = () => {
       const matched = getToolFromPath(window.location.pathname)
-      setActiveTool(matched.id)
+      setActiveRouteId(matched ? matched.id : HOME_META.id)
     }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
-  const selectTool = (tool) => {
-    if (tool.id === activeTool) return
-    window.history.pushState({ toolId: tool.id }, '', tool.path)
-    setActiveTool(tool.id)
+  const navigateToTarget = (target) => {
+    const nextId = target ? target.id : HOME_META.id
+    const nextPath = target ? target.path : HOME_META.path
+    if (nextId === activeRouteId && window.location.pathname === nextPath) return
+    window.history.pushState({ routeId: nextId }, '', nextPath)
+    setActiveRouteId(nextId)
+    window.scrollTo({ top: 0, behavior: 'auto' })
   }
 
-  const handleNavClick = (e, tool) => {
+  const handleLinkClick = (e, target) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
       return
     }
     e.preventDefault()
-    selectTool(tool)
+    navigateToTarget(target)
   }
 
-  const activeEntry = getToolById(activeTool)
-  const ActiveToolComponent = activeEntry.Component
   const themeSlot = (
     <ThemeCustomizer themeState={themeState} onChangeTheme={setThemeState} />
   )
+
+  const activeTool = getToolById(activeRouteId)
+  if (!activeTool) {
+    return (
+      <HomePage
+        tools={TOOL_REGISTRY}
+        onNavigate={navigateToTarget}
+        themeSlot={themeSlot}
+      />
+    )
+  }
+
+  const ActiveToolComponent = activeTool.Component
 
   return (
     <div
@@ -113,8 +137,16 @@ function App() {
       <aside className="tool-sidebar" aria-label="Developer tools">
         <div className="sidebar-brand">
           <div className="sidebar-logo-row">
-            <AnimatedJsonMascot mode="logo" compact />
-            <span className="sidebar-logo">JsonDev</span>
+            <a
+              href="/"
+              className="sidebar-brand-link"
+              title="JsonDev Home"
+              aria-label="JsonDev Home"
+              onClick={(e) => handleLinkClick(e, null)}
+            >
+              <AnimatedJsonMascot mode="logo" compact />
+              <span className="sidebar-logo">JsonDev</span>
+            </a>
             <button
               type="button"
               className="sidebar-collapse-btn"
@@ -146,9 +178,35 @@ function App() {
         </div>
 
         <nav className="sidebar-nav" aria-label="Tool list">
+          <a
+            href="/"
+            className="sidebar-item sidebar-home-link"
+            aria-label="Home"
+            title={sidebarCollapsed ? 'Home' : undefined}
+            onClick={(e) => handleLinkClick(e, null)}
+          >
+            <span className="sidebar-icon">
+              <svg
+                viewBox="0 0 20 20"
+                width="17"
+                height="17"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3.5 9.5 10 4l6.5 5.5" />
+                <path d="M5.5 8.5V16h9V8.5" />
+              </svg>
+            </span>
+            <span className="sidebar-item-name">Home</span>
+          </a>
+
           <span className="nav-section-label">Tools</span>
           {TOOL_REGISTRY.map((tool) => {
-            const isActive = tool.id === activeEntry.id
+            const isActive = tool.id === activeTool.id
             return (
               <a
                 key={tool.id}
@@ -157,7 +215,7 @@ function App() {
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={tool.name}
                 title={sidebarCollapsed ? tool.name : undefined}
-                onClick={(e) => handleNavClick(e, tool)}
+                onClick={(e) => handleLinkClick(e, tool)}
               >
                 <span className="sidebar-icon">{tool.icon}</span>
                 <span className="sidebar-item-name">{tool.name}</span>
@@ -172,7 +230,15 @@ function App() {
       </aside>
 
       <main className="main-stage">
-        <ActiveToolComponent themeSlot={themeSlot} />
+        <Suspense
+          fallback={
+            <div className="pane-card pdf-loading-fallback">
+              Loading tool…
+            </div>
+          }
+        >
+          <ActiveToolComponent themeSlot={themeSlot} />
+        </Suspense>
       </main>
     </div>
   )

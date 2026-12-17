@@ -835,10 +835,9 @@ function CodecLabTool({ themeSlot }) {
       <ResizableSplit
         left={leftPane}
         right={rightPane}
-        defaultRatio={42}
+        defaultRatio={38}
         minRatio={18}
         maxRatio={76}
-        storageKey="devkit.split.codec"
         ariaLabel="Base64, URL, and Hash workspace"
       />
 

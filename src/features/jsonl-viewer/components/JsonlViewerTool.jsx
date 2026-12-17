@@ -148,6 +148,7 @@ function JsonlViewerTool({ themeSlot }) {
   const [viewMode, setViewMode] = useState('stream')
   const [indentMode, setIndentMode] = useState('2')
   const [sortKeys, setSortKeys] = useState(false)
+  const [autoUnescape, setAutoUnescape] = useState(true)
   const [statusFilter, setStatusFilter] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [collapsedRecords, setCollapsedRecords] = useState(() => new Set())
@@ -155,7 +156,10 @@ function JsonlViewerTool({ themeSlot }) {
   const [copiedAll, setCopiedAll] = useState(false)
   const [history, setHistory] = useState(() => loadHistory(JSONL_HISTORY_KEY))
 
-  const parsed = useMemo(() => parseJsonlInput(inputText), [inputText])
+  const parsed = useMemo(
+    () => parseJsonlInput(inputText, { autoUnescape }),
+    [inputText, autoUnescape],
+  )
   const hasRecords = parsed.totalCount > 0
   const justProcessed = useProcessedPulse(hasRecords ? inputText : '')
 
@@ -386,6 +390,9 @@ function JsonlViewerTool({ themeSlot }) {
               className={`processed-pill ${justProcessed ? 'is-fresh' : ''}`}
             >
               ✓ {parsed.validCount} parsed
+              {parsed.unescapedCount > 0
+                ? ` · Unescaped (${parsed.unescapedCount})`
+                : ''}
             </span>
           )}
           <div
@@ -498,6 +505,15 @@ function JsonlViewerTool({ themeSlot }) {
                 aria-pressed={sortKeys}
               >
                 Sort A–Z
+              </button>
+              <button
+                type="button"
+                className={`pill-btn ${autoUnescape ? 'is-active' : ''}`}
+                onClick={() => setAutoUnescape((prev) => !prev)}
+                aria-pressed={autoUnescape}
+                title="Automatically unescape outer and nested escaped JSON strings"
+              >
+                Auto-Unescape
               </button>
             </div>
 
@@ -641,10 +657,9 @@ function JsonlViewerTool({ themeSlot }) {
           <ResizableSplit
             left={leftPane}
             right={rightPane}
-            defaultRatio={36}
+            defaultRatio={38}
             minRatio={18}
             maxRatio={76}
-            storageKey="devkit.split.jsonl"
             ariaLabel="JSONL viewer workspace"
           />
         </div>

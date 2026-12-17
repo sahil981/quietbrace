@@ -1,21 +1,24 @@
+import { Suspense, lazy } from 'react'
+
+const Mascot3D = lazy(() => import('./Mascot3D'))
+
 /**
- * Minimal animated SVG character styled dynamically with the active theme CSS variables.
- * Modes:
- * - 'logo': clean brand mark for the sidebar
- * - 'happy': 100% match / valid check badge
- * - 'scanning': inspecting diffs / errors with orbiting loupe
+ * Minimal animated character styled dynamically with the active theme CSS variables.
+ * Large logo instances (`mode="logo"` + `size="lg"`) render the interactive Three.js 3D mascot
+ * with the SVG character as an instant fallback while loading or when WebGL/reduced-motion falls back.
  */
 function AnimatedJsonMascot({
   mode = 'scanning',
   compact = false,
   size = 'md',
+  disable3d = false,
 }) {
   const isHappy = mode === 'happy'
   const isLogo = mode === 'logo'
   const width = compact ? 40 : size === 'lg' ? 176 : 88
   const height = compact ? 34 : size === 'lg' ? 144 : 72
 
-  return (
+  const svgMarkup = (
     <div
       className={`mascot-stage ${compact ? 'is-compact' : ''} ${size === 'lg' ? 'is-large' : ''}`}
       aria-hidden="true"
@@ -133,6 +136,16 @@ function AnimatedJsonMascot({
       </svg>
     </div>
   )
+
+  if (isLogo && size === 'lg' && !compact && !disable3d) {
+    return (
+      <Suspense fallback={svgMarkup}>
+        <Mascot3D />
+      </Suspense>
+    )
+  }
+
+  return svgMarkup
 }
 
 export default AnimatedJsonMascot

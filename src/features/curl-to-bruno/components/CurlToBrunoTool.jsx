@@ -664,10 +664,9 @@ function CurlToBrunoTool({ themeSlot }) {
       <ResizableSplit
         left={leftPane}
         right={rightPane}
-        defaultRatio={40}
+        defaultRatio={38}
         minRatio={18}
         maxRatio={76}
-        storageKey="devkit.split.bruno"
         ariaLabel="cURL variable parameterizer workspace"
       />
 

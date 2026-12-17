@@ -739,10 +739,9 @@ function JsCompilerTool({ themeSlot }) {
       <ResizableSplit
         left={leftPane}
         right={rightPane}
-        defaultRatio={45}
+        defaultRatio={38}
         minRatio={18}
         maxRatio={76}
-        storageKey="devkit.split.js"
         ariaLabel="JavaScript compiler workspace"
       />
 

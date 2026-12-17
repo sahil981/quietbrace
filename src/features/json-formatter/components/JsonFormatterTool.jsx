@@ -10,7 +10,7 @@ import {
   clearHistory,
   collectCollapsiblePaths,
   loadHistory,
-  parseJsonInput,
+  parseJsonWithUnescape,
   pushHistoryItem,
   removeHistoryItem,
   renderSyntaxLine,
@@ -48,13 +48,17 @@ function JsonFormatterTool({ themeSlot }) {
   const [inputText, setInputText] = useState('')
   const [indentMode, setIndentMode] = useState('2')
   const [sortKeys, setSortKeys] = useState(false)
+  const [autoUnescape, setAutoUnescape] = useState(true)
   const [outputView, setOutputView] = useState('json')
   const [collapsedPaths, setCollapsedPaths] = useState(() => new Set())
   const [copiedOutput, setCopiedOutput] = useState(false)
   const [repairFailed, setRepairFailed] = useState(false)
   const [history, setHistory] = useState(() => loadHistory(FORMATTER_HISTORY_KEY))
 
-  const parsed = useMemo(() => parseJsonInput(inputText), [inputText])
+  const parsed = useMemo(
+    () => parseJsonWithUnescape(inputText, { autoUnescape }),
+    [inputText, autoUnescape],
+  )
   const isValid = parsed.status === 'valid'
   const justProcessed = useProcessedPulse(isValid ? inputText : '')
 
@@ -245,6 +249,9 @@ function JsonFormatterTool({ themeSlot }) {
               className={`processed-pill ${justProcessed ? 'is-fresh' : ''}`}
             >
               ✓ Ready
+              {parsed.unescapedCount > 0
+                ? ` · Unescaped (${parsed.unescapedCount})`
+                : ''}
             </span>
           )}
           <div className="output-view-switch" role="group" aria-label="Output format">
@@ -305,6 +312,15 @@ function JsonFormatterTool({ themeSlot }) {
               aria-pressed={sortKeys}
             >
               Sort A–Z
+            </button>
+            <button
+              type="button"
+              className={`pill-btn ${autoUnescape ? 'is-active' : ''}`}
+              onClick={() => setAutoUnescape((prev) => !prev)}
+              aria-pressed={autoUnescape}
+              title="Automatically unescape outer and nested escaped JSON strings"
+            >
+              Auto-Unescape
             </button>
           </div>
 
@@ -437,10 +453,9 @@ function JsonFormatterTool({ themeSlot }) {
           <ResizableSplit
             left={leftPane}
             right={rightPane}
-            defaultRatio={36}
+            defaultRatio={38}
             minRatio={18}
             maxRatio={76}
-            storageKey="devkit.split.formatter"
             ariaLabel="JSON formatter workspace"
           />
         </div>

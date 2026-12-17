@@ -1,12 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+export const SHARED_SPLIT_STORAGE_KEY = 'devkit.split.shared.v1'
+const SPLIT_SYNC_EVENT = 'devkit:split-change'
+
+function clampRatio(val, min, max) {
+  return Math.min(max, Math.max(min, val))
+}
 
 function readSavedRatio(storageKey, fallback, min, max) {
-  if (!storageKey) return fallback
+  if (typeof window === 'undefined' || !storageKey) return fallback
   try {
     const raw = window.localStorage.getItem(storageKey)
+    if (raw === null) return fallback
     const num = Number(raw)
-    if (Number.isFinite(num) && num >= min && num <= max) {
-      return num
+    if (Number.isFinite(num)) {
+      return clampRatio(num, min, max)
     }
   } catch {
     // Ignore storage access errors.
@@ -15,8 +23,8 @@ function readSavedRatio(storageKey, fallback, min, max) {
 }
 
 /**
- * Horizontal split container with a draggable divider so the user can smoothly
- * trade width between the left (input) and right (output/viewer) panels.
+ * Horizontal split container with a draggable divider synced across all tools
+ * sharing the same `storageKey` (`devkit.split.shared.v1` by default).
  */
 function ResizableSplit({
   left,
@@ -24,7 +32,7 @@ function ResizableSplit({
   defaultRatio = 38,
   minRatio = 15,
   maxRatio = 75,
-  storageKey,
+  storageKey = SHARED_SPLIT_STORAGE_KEY,
   ariaLabel,
 }) {
   const containerRef = useRef(null)
@@ -33,14 +41,55 @@ function ResizableSplit({
   )
   const [isDragging, setIsDragging] = useState(false)
 
+  const commitRatio = useCallback(
+    (nextRaw) => {
+      const clamped = clampRatio(nextRaw, minRatio, maxRatio)
+      const rounded = Math.round(clamped * 10) / 10
+      setRatio(rounded)
+      if (typeof window === 'undefined' || !storageKey) return
+      try {
+        window.localStorage.setItem(storageKey, String(rounded))
+      } catch {
+        // Ignore storage access errors.
+      }
+      window.dispatchEvent(
+        new CustomEvent(SPLIT_SYNC_EVENT, {
+          detail: { storageKey, ratio: rounded },
+        }),
+      )
+    },
+    [minRatio, maxRatio, storageKey],
+  )
+
+  // Keep multiple tools and browser tabs synchronized to the shared split width.
   useEffect(() => {
-    if (!storageKey) return
-    try {
-      window.localStorage.setItem(storageKey, String(Math.round(ratio * 10) / 10))
-    } catch {
-      // Ignore storage access errors.
+    if (!storageKey) return undefined
+
+    setRatio(readSavedRatio(storageKey, defaultRatio, minRatio, maxRatio))
+
+    const handleSync = (e) => {
+      if (e.detail?.storageKey !== storageKey) return
+      const next = Number(e.detail.ratio)
+      if (Number.isFinite(next)) {
+        setRatio(clampRatio(next, minRatio, maxRatio))
+      }
     }
-  }, [ratio, storageKey])
+
+    const handleStorage = (e) => {
+      if (e.key !== storageKey || e.newValue === null) return
+      const next = Number(e.newValue)
+      if (Number.isFinite(next)) {
+        setRatio(clampRatio(next, minRatio, maxRatio))
+      }
+    }
+
+    window.addEventListener(SPLIT_SYNC_EVENT, handleSync)
+    window.addEventListener('storage', handleStorage)
+    return () => {
+      window.removeEventListener(SPLIT_SYNC_EVENT, handleSync)
+      window.removeEventListener('storage', handleStorage)
+    }
+  }, [storageKey, defaultRatio, minRatio, maxRatio])
 
   useEffect(() => {
     if (!isDragging) return undefined
@@ -51,8 +100,7 @@ function ResizableSplit({
       const rect = el.getBoundingClientRect()
       if (rect.width <= 0) return
       const pct = ((e.clientX - rect.left) / rect.width) * 100
-      const clamped = Math.min(maxRatio, Math.max(minRatio, pct))
-      setRatio(clamped)
+      commitRatio(pct)
     }
 
     const stopDragging = () => {
@@ -67,18 +115,18 @@ function ResizableSplit({
       window.removeEventListener('pointerup', stopDragging)
       window.removeEventListener('pointercancel', stopDragging)
     }
-  }, [isDragging, minRatio, maxRatio])
+  }, [isDragging, commitRatio])
 
   const handleKeyDown = (e) => {
     if (e.key === 'ArrowLeft') {
       e.preventDefault()
-      setRatio((prev) => Math.max(minRatio, prev - 2))
+      commitRatio(ratio - 2)
     } else if (e.key === 'ArrowRight') {
       e.preventDefault()
-      setRatio((prev) => Math.min(maxRatio, prev + 2))
+      commitRatio(ratio + 2)
     } else if (e.key === 'Home') {
       e.preventDefault()
-      setRatio(defaultRatio)
+      commitRatio(defaultRatio)
     }
   }
 
@@ -105,7 +153,7 @@ function ResizableSplit({
           e.preventDefault()
           setIsDragging(true)
         }}
-        onDoubleClick={() => setRatio(defaultRatio)}
+        onDoubleClick={() => commitRatio(defaultRatio)}
         onKeyDown={handleKeyDown}
       >
         <span className="split-grip" aria-hidden="true" />

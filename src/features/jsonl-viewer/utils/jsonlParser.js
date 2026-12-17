@@ -1,13 +1,15 @@
 import {
   countDirectChildContainers,
   isPlainObject,
+  parseJsonWithUnescape,
 } from '../../../shared/utils/jsonHelpers.js'
 
 /**
  * Parses JSONL (newline-delimited JSON) line by line so valid records remain
- * inspectable even when individual lines contain syntax errors.
+ * inspectable even when individual lines contain syntax errors, automatically
+ * unescaping outer or nested escaped JSON strings when `autoUnescape` is enabled.
  */
-export function parseJsonlInput(text) {
+export function parseJsonlInput(text, { autoUnescape = true } = {}) {
   const trimmed = text.trim()
   if (!trimmed) {
     return {
@@ -16,6 +18,7 @@ export function parseJsonlInput(text) {
       validCount: 0,
       invalidCount: 0,
       totalCount: 0,
+      unescapedCount: 0,
       error: null,
     }
   }
@@ -24,6 +27,7 @@ export function parseJsonlInput(text) {
   const records = []
   let validCount = 0
   let invalidCount = 0
+  let totalUnescaped = 0
   let firstError = null
 
   rawLines.forEach((line, idx) => {
@@ -31,20 +35,22 @@ export function parseJsonlInput(text) {
     if (!clean) return
     const lineNumber = idx + 1
 
-    try {
-      const value = JSON.parse(clean)
+    const parsedLine = parseJsonWithUnescape(clean, { autoUnescape })
+    if (parsedLine.status === 'valid') {
       validCount += 1
+      totalUnescaped += parsedLine.unescapedCount || 0
       records.push({
         lineNumber,
         raw: clean,
         status: 'valid',
-        value,
+        value: parsedLine.value,
+        unescapedCount: parsedLine.unescapedCount || 0,
         error: null,
-        childStats: countDirectChildContainers(value),
+        childStats: countDirectChildContainers(parsedLine.value),
       })
-    } catch (err) {
+    } else {
       invalidCount += 1
-      const message = err instanceof Error ? err.message : 'Invalid JSON'
+      const message = parsedLine.error || 'Invalid JSON'
       if (!firstError) {
         firstError = `Line ${lineNumber}: ${message}`
       }
@@ -53,6 +59,7 @@ export function parseJsonlInput(text) {
         raw: clean,
         status: 'invalid',
         value: undefined,
+        unescapedCount: 0,
         error: message,
         childStats: { objects: 0, arrays: 0, total: 0 },
       })
@@ -66,6 +73,7 @@ export function parseJsonlInput(text) {
       validCount: 0,
       invalidCount: 0,
       totalCount: 0,
+      unescapedCount: 0,
       error: null,
     }
   }
@@ -76,6 +84,7 @@ export function parseJsonlInput(text) {
     validCount,
     invalidCount,
     totalCount: records.length,
+    unescapedCount: totalUnescaped,
     error: firstError,
   }
 }
